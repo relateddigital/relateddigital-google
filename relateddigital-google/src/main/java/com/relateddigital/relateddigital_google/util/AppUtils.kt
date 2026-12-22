@@ -45,79 +45,42 @@ object AppUtils {
     private var sId: String = ""
     private const val installationDir = "INSTALLATION"
 
+    /**
+     * Returns the installation id of the device.
+     *
+     * New installations get a random id which is stored in the app's private files directory only;
+     * nothing is written to the shared external storage anymore. If the legacy
+     * Download/Euromessage file created by older SDK versions exists (and the storage permission is
+     * still granted) its id is used so existing users keep their id. That id is also copied to the
+     * private file so it survives if the permission is revoked later.
+     */
     private fun id(context: Context): String {
         if (sId.isEmpty()) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                if (Environment.isExternalStorageManager()) {
+            val legacyId = try {
+                readLegacyIdFromExternalStorage(context)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                ""
+            }
+            val installation = File(context.filesDir, installationDir)
+            sId = try {
+                if (legacyId.isNotEmpty()) {
                     try {
-                        sId = getIdFromExternalStorage(context)
-                    } catch (e: Exception) {
-                        sId = ""
-                        e.printStackTrace()
-                    }
-                    if (sId.isEmpty()) {
-                        val installation = File(context.filesDir, installationDir)
-                        sId = try {
-                            if (!installation.exists()) {
-                                writeInstallationFile(installation)
-                            }
-                            readInstallationFile(installation)
-                        } catch (e: Exception) {
-                            throw RuntimeException(e)
+                        if (!installation.exists() || readInstallationFile(installation) != legacyId) {
+                            writeInstallationFile(installation, legacyId)
                         }
+                    } catch (e: Exception) {
+                        Log.e("AppUtils", "Legacy id could not be copied : " + e.message)
                     }
+                    legacyId
                 } else {
-                    val installation = File(context.filesDir, installationDir)
-                    sId = try {
-                        if (!installation.exists()) {
-                            writeInstallationFile(installation)
-                        }
-                        readInstallationFile(installation)
-                    } catch (e: Exception) {
-                        throw RuntimeException(e)
+                    if (!installation.exists()) {
+                        writeInstallationFile(installation)
                     }
+                    readInstallationFile(installation)
                 }
-            } else {
-                val pm = context.packageManager
-                if (pm.checkPermission(
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                        context.packageName
-                    )
-                    == PackageManager.PERMISSION_GRANTED &&
-                    pm.checkPermission(
-                        Manifest.permission.READ_EXTERNAL_STORAGE,
-                        context.packageName
-                    )
-                    == PackageManager.PERMISSION_GRANTED
-                ) {
-                    try {
-                        sId = getIdFromExternalStorage(context)
-                    } catch (e: Exception) {
-                        sId = ""
-                        e.printStackTrace()
-                    }
-                    if (sId.isEmpty()) {
-                        val installation = File(context.filesDir, installationDir)
-                        sId = try {
-                            if (!installation.exists()) {
-                                writeInstallationFile(installation)
-                            }
-                            readInstallationFile(installation)
-                        } catch (e: Exception) {
-                            throw RuntimeException(e)
-                        }
-                    }
-                } else {
-                    val installation = File(context.filesDir, installationDir)
-                    sId = try {
-                        if (!installation.exists()) {
-                            writeInstallationFile(installation)
-                        }
-                        readInstallationFile(installation)
-                    } catch (e: Exception) {
-                        throw RuntimeException(e)
-                    }
-                }
+            } catch (e: Exception) {
+            throw RuntimeException(e)
             }
         }
         return sId
@@ -143,11 +106,10 @@ object AppUtils {
     }
 
     @Throws(IOException::class)
-    private fun writeInstallationFile(installation: File) {
-        val out = FileOutputStream(installation)
-        val id = UUID.randomUUID().toString()
-        out.write(id.toByteArray())
-        out.close()
+    private fun writeInstallationFile(installation: File, id: String = UUID.randomUUID().toString()) {
+        FileOutputStream(installation).use { out ->
+            out.write(id.toByteArray())
+        }
     }
 
     fun getAppVersion(context: Context): String {
@@ -259,72 +221,44 @@ object AppUtils {
         }
     }
 
-    @Throws(Exception::class)
-    private fun getIdFromExternalStorage(context: Context): String {
-        var ID: String
-        val state = Environment.getExternalStorageState()
-        if (state == Environment.MEDIA_MOUNTED) {
-            val sdcard = Environment.getExternalStorageDirectory()
-            if (!sdcard.exists()) {
-                sdcard.mkdirs()
-            }
-            val dir = File(sdcard.absolutePath + "/Download/")
-            if (!dir.exists()) {
-                dir.mkdir()
-            }
-            val file = File(dir, "Euromessage")
-            if (!file.exists()) {
-                val installation = File(context.filesDir, installationDir)
-                try {
-                    if (installation.exists()) {
-                        sId = readInstallationFile(installation)
-                    }
-                } catch (e: Exception) {
-                    throw RuntimeException(e)
-                }
-                file.createNewFile()
-                var fos: FileOutputStream? = null
-                try {
-                    fos = FileOutputStream(file)
-                    if (sId.isEmpty()) {
-                        fos.write(UUID.randomUUID().toString().toByteArray())
-                    } else {
-                        fos.write(sId.toByteArray())
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    ID = ""
-                } finally {
-                    fos!!.close()
-                }
-            }
-            var fis: FileInputStream? = null
-            try {
-                fis = FileInputStream(file)
-                val isr = InputStreamReader(fis)
-                val buff = BufferedReader(isr)
-                val sb = StringBuilder()
-                var line = buff.readLine()
-                while (line != null) {
-                    sb.append(line)
-                    line = buff.readLine()
-                }
-                ID = try {
-                    sb.toString()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    ""
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                ID = ""
-            } finally {
-                fis!!.close()
+    /**
+     * Legacy support only: reads the id that older SDK versions stored in Download/Euromessage.
+     * This method never creates or modifies any file on the external storage.
+     *
+     * @return the legacy id, or an empty string if there is none or the storage is not accessible
+     */
+    @Suppress("DEPRECATION")
+    private fun readLegacyIdFromExternalStorage(context: Context): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!Environment.isExternalStorageManager()) {
+                return ""
             }
         } else {
-            ID = ""
+            val pm = context.packageManager
+            if (pm.checkPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE, context.packageName)
+                != PackageManager.PERMISSION_GRANTED ||
+                pm.checkPermission(Manifest.permission.READ_EXTERNAL_STORAGE, context.packageName)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                return ""
+            }
         }
-        return ID
+
+        if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
+            return ""
+        }
+
+        val file = File(Environment.getExternalStorageDirectory().absolutePath + "/Download/", "Euromessage")
+        if (!file.isFile || !file.canRead()) {
+            return ""
+        }
+
+        return try {
+            file.bufferedReader().use { reader -> reader.readLines().joinToString("") }.trim()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            ""
+        }
     }
 
     fun getLocationPermissionStatus(context: Context?): LocationPermission {

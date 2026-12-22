@@ -1,6 +1,7 @@
 package com.relateddigital.relateddigital_google.inapp.gamification
 
 import android.content.ClipData
+import com.relateddigital.relateddigital_google.util.ClipboardUtils
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -175,7 +176,7 @@ import java.util.HashMap
    override fun copyToClipboard(couponCode: String?, link: String?) {
        if(!couponCode.isNullOrEmpty()) {
            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-           val clip = ClipData.newPlainText("Coupon Code", couponCode)
+           val clip = ClipboardUtils.newSensitivePlainText("Coupon Code", couponCode)
            clipboard.setPrimaryClip(clip)
            Toast.makeText(
                applicationContext,

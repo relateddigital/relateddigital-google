@@ -3,6 +3,7 @@ package com.relateddigital.relateddigital_google.inapp.scratchtowin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import com.relateddigital.relateddigital_google.util.ClipboardUtils
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -135,7 +136,7 @@ class ScratchToWinActivity : Activity(), ScratchToWinInterface {
 
         binding.copyToClipboard.setOnClickListener {
             val clipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            val clipData = ClipData.newPlainText("", mScratchToWinMessage!!.actiondata!!.promotionCode)
+            val clipData = ClipboardUtils.newSensitivePlainText("", mScratchToWinMessage!!.actiondata!!.promotionCode)
             clipboardManager.setPrimaryClip(clipData)
             Toast.makeText(applicationContext, getString(R.string.copied_to_clipboard), Toast.LENGTH_SHORT).show()
 

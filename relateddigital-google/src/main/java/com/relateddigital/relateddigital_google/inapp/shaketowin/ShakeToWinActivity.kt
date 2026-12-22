@@ -3,6 +3,7 @@ package com.relateddigital.relateddigital_google.inapp.shaketowin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import com.relateddigital.relateddigital_google.util.ClipboardUtils
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -498,7 +499,7 @@ class ShakeToWinActivity : Activity(), SensorEventListener {
         sendPromotionCodeInfo(email = promoemail, promotionCode = mShakeToWinMessage!!.actiondata!!.promotionCode.toString())
         bindingStep3.buttonView.setOnClickListener {
             val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText(
+            val clip = ClipboardUtils.newSensitivePlainText(
                 getString(R.string.coupon_code),
                 mShakeToWinMessage!!.actiondata!!.promotionCode
             )

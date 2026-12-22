@@ -2,6 +2,7 @@ package com.relateddigital.relateddigital_google.inapp.swipecarousel
 
 import android.app.Activity
 import android.content.ClipData
+import com.relateddigital.relateddigital_google.util.ClipboardUtils
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
@@ -281,7 +282,7 @@ class SwipeCarouselAdapter(
             holder.couponContainer.setOnClickListener {
                 val clipboard =
                     mContext.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText(
+                val clip = ClipboardUtils.newSensitivePlainText(
                     mContext.getString(R.string.coupon_code),
                     mCarouselItems!![position].promotionCode
                 )
@@ -331,7 +332,7 @@ class SwipeCarouselAdapter(
                             //carouselButtonInterface.onPress(mCarouselItems!![position].androidLnk)
                             val clipboard =
                                 mContext.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = ClipData.newPlainText(
+                            val clip = ClipboardUtils.newSensitivePlainText(
                                 mContext.getString(R.string.coupon_code),
                                 mCarouselItems!![position].promotionCode
                             )
