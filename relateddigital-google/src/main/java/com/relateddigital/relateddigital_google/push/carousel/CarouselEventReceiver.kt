@@ -19,7 +19,7 @@ class CarouselEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val bundle = intent.extras
         if (bundle != null) {
-            val message: Message? = bundle.getSerializable("message") as Message?
+            val message: Message? = bundle.getSerializable("message") as? Message
             val notificationId = bundle.getInt(Constants.NOTIFICATION_ID)
             val carouselEvent = bundle.getInt(Constants.EVENT_CAROUSAL_ITEM_CLICKED_KEY)
             val carousel: Carousel? = bundle.getParcelable(Constants.CAROUSAL_SET_UP_KEY)

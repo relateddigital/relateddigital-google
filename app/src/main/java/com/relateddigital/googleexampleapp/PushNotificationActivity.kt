@@ -262,7 +262,7 @@ class PushNotificationActivity : AppCompatActivity()  {
         if (intent != null) {
             val bundle = intent.extras
             if (bundle != null) {
-                val message = intent.extras!!.getSerializable("message") as Message?
+                val message = RelatedDigital.getNotification(this, intent)
                 if (message != null) {
                     handlePush(message, intent)
                 } else {
@@ -290,7 +290,7 @@ class PushNotificationActivity : AppCompatActivity()  {
             if (intent != null) {
                 val bundle = intent.extras
                 if (bundle != null) {
-                    val message = intent.extras!!.getSerializable("message") as Message?
+                    val message = RelatedDigital.getNotification(this, intent)
                     if (message != null) {
                         handlePush(message, intent)
                     } else {
