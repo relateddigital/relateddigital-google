@@ -33,8 +33,10 @@ import com.relateddigital.relateddigital_google.inapp.FontFamily
 import com.relateddigital.relateddigital_google.locationPermission.LocationPermission
 import com.relateddigital.relateddigital_google.model.*
 import java.io.*
+import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.net.URLConnection
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.*
@@ -433,18 +435,45 @@ object AppUtils {
         return Typeface.DEFAULT
     }
 
-    fun getBitMapFromUri(context: Context, photoUrl: String): Bitmap? {
-        val url: URL
+    @JvmOverloads
+    fun getBitMapFromUri(context: Context, photoUrl: String, pushId: String? = null): Bitmap? {
+        if (photoUrl.isBlank()) return null
         var image: Bitmap? = null
+        var category: String? = null
+        var reason = ""
+        val details = LinkedHashMap<String, String>()
+        val startTime = System.currentTimeMillis()
+        var connection: URLConnection? = null
         try {
             setThreadPool()
-            url = URL(photoUrl)
-            val connection = url.openConnection()
+            connection = URL(photoUrl).openConnection()
+            connection.connectTimeout = 30000 // 30 sec
             connection.readTimeout = 30000 // 30 sec
-            image = BitmapFactory.decodeStream(connection.getInputStream())
-        } catch (e: IOException) {
-            Log.e("Bitmap", "Could not get bitmap from uri!")
-            e.printStackTrace()
+            val statusCode = (connection as? HttpURLConnection)?.responseCode ?: -1
+            details["httpStatus"] = statusCode.toString()
+            details["contentType"] = connection.contentType.toString()
+            details["bytes"] = connection.contentLength.toString()
+            if (statusCode >= 400) {
+                category = PushImageLogger.categoryForHttpStatus(statusCode)
+                reason = "download returned HTTP $statusCode"
+            } else {
+                image = BitmapFactory.decodeStream(connection.getInputStream())
+                if (image == null) {
+                    category = PushImageLogger.CONTENT
+                    reason = "downloaded data could not be decoded as an image"
+                }
+            }
+        } catch (t: Throwable) {
+            image = null
+            category = PushImageLogger.categoryFor(t)
+            reason = "download failed"
+            details.putAll(PushImageLogger.errorDetails(t))
+        } finally {
+            (connection as? HttpURLConnection)?.disconnect()
+        }
+        if (category != null) {
+            details["elapsedMs"] = (System.currentTimeMillis() - startTime).toString()
+            PushImageLogger.report(context, category, reason, photoUrl, pushId, details)
         }
         return image
     }
